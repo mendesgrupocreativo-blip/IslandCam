@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Island Cam",
+    "slug": "island-cam",
+    "scheme": "islandcam",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Island Cam necesita acceso a la camara para tomar fotos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Island Cam necesita acceso a Fotos para importar imagenes.",
+          "savePhotosPermission": "Island Cam necesita acceso a Fotos para guardar tus ediciones."
+        }
+      ]
+    ]
+  }
+}

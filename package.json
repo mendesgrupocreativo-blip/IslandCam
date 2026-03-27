@@ -1,0 +1,42 @@
+{
+  "name": "island-cam",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "build:luts": "node scripts/build-luts.js",
+    "build:luts:dry": "node scripts/build-luts.js --dry-run"
+  },
+  "dependencies": {
+    "@react-native-community/slider": "5.0.1",
+    "@shopify/react-native-skia": "2.2.12",
+    "expo": "~54.0.0",
+    "expo-av": "^16.0.8",
+    "expo-camera": "~17.0.10",
+    "expo-constants": "~18.0.10",
+    "expo-image-picker": "~17.0.10",
+    "expo-linking": "~8.0.8",
+    "expo-media-library": "~18.2.1",
+    "expo-router": "~6.0.0",
+    "expo-status-bar": "~3.0.8",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-screens": "~4.16.0",
+    "react-native-view-shot": "4.0.3",
+    "react-native-web": "~0.21.0",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "babel-preset-expo": "~54.0.10",
+    "pngjs": "^7.0.0",
+    "typescript": "~5.9.2"
+  }
+}
