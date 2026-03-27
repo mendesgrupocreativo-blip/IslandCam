@@ -9,7 +9,7 @@ import { colors, radius, spacing, typography } from '@/constants/theme';
 import { presets } from '@/data/presets';
 import { useAppColors } from '@/hooks/useAppColors';
 import { useImageAspectRatio } from '@/hooks/useImageAspectRatio';
-import { downloadDataUriOnWeb, downloadEditedImageOnWeb, downloadImageOnWeb, saveImageToGallery } from '@/services/exportService';
+import { downloadDataUriOnWeb, downloadEditedImageOnWeb, downloadImageOnWeb, downloadImageUriOnWeb, saveImageToGallery } from '@/services/exportService';
 import { useEditorStore } from '@/store/editorStore';
 
 type ExportStatus = 'idle' | 'exporting' | 'saving' | 'success' | 'error' | 'denied';
@@ -24,7 +24,6 @@ export default function ExportScreen() {
   const selectedLutId = useEditorStore((state) => state.selectedLutId);
   const presetIntensity = useEditorStore((state) => state.presetIntensity);
   const appendRecentImages = useEditorStore((state) => state.appendRecentImages);
-  const setCurrentRecipeForUris = useEditorStore((state) => state.setCurrentRecipeForUris);
 
   const [exportStatus, setExportStatus] = useState<ExportStatus>('idle');
   const [message, setMessage] = useState<string | null>(null);
@@ -43,8 +42,11 @@ export default function ExportScreen() {
 
     try {
       if (Platform.OS === 'web') {
+        const filename = `island-cam-${Date.now()}.jpg`;
+        let captureFailed = false;
+
         try {
-          const captured = await captureRef(previewRef, {
+          const captured = await captureRef(previewRef.current, {
             format: 'jpg',
             quality: 1,
             result: 'data-uri'
@@ -52,13 +54,12 @@ export default function ExportScreen() {
 
           if (typeof captured === 'string' && captured.length > 0) {
             const captureResult = captured.startsWith('data:image/')
-              ? downloadDataUriOnWeb(captured, `island-cam-${Date.now()}.jpg`)
-              : downloadImageOnWeb(captured, `island-cam-${Date.now()}.jpg`);
+              ? downloadDataUriOnWeb(captured, filename)
+              : downloadImageOnWeb(captured, filename);
 
             if (captureResult.status === 'success') {
               if (captureResult.uri) {
                 appendRecentImages([captureResult.uri]);
-                setCurrentRecipeForUris([captureResult.uri]);
               }
               setExportStatus('success');
               setMessage('Descarga iniciada con la imagen editada.');
@@ -66,12 +67,12 @@ export default function ExportScreen() {
             }
           }
         } catch {
-          // fallback to canvas renderer below
+          captureFailed = true;
         }
 
         const editedResult = await downloadEditedImageOnWeb({
           uri: image.uri,
-          filename: `island-cam-${Date.now()}.jpg`,
+          filename,
           adjustments,
           hslAdjustments,
           selectedPresetId,
@@ -82,13 +83,25 @@ export default function ExportScreen() {
         if (editedResult.status === 'success') {
           if (editedResult.uri) {
             appendRecentImages([editedResult.uri]);
-            setCurrentRecipeForUris([editedResult.uri]);
           }
           setExportStatus('success');
-          setMessage('Descarga iniciada con la imagen editada.');
+          setMessage(
+            captureFailed && selectedLutId !== 'identity'
+              ? 'Descarga iniciada. Si notas diferencia de LUT, guarda de nuevo.'
+              : 'Descarga iniciada con la imagen editada.'
+          );
         } else {
-          setExportStatus('error');
-          setMessage('No se pudo renderizar la edicion final. No descargamos una version incorrecta.');
+          const originalResult = await downloadImageUriOnWeb(image.uri, filename);
+          if (originalResult.status === 'success') {
+            if (originalResult.uri) {
+              appendRecentImages([originalResult.uri]);
+            }
+            setExportStatus('success');
+            setMessage('Descarga iniciada con la foto original.');
+          } else {
+            setExportStatus('error');
+            setMessage('No se pudo guardar la imagen. Intenta de nuevo.');
+          }
         }
         return;
       }
@@ -105,7 +118,6 @@ export default function ExportScreen() {
       const saveResult = await saveImageToGallery(captureUri);
       if (saveResult.status === 'success' && saveResult.uri) {
         appendRecentImages([saveResult.uri]);
-        setCurrentRecipeForUris([saveResult.uri]);
       }
       setExportStatus(saveResult.status);
       setMessage(saveResult.message);

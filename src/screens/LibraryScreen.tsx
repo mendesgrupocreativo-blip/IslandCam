@@ -45,6 +45,16 @@ const getUriToken = (uri: string) => {
   return token.toLowerCase();
 };
 
+function SaveImageIcon({ color }: { color: string }) {
+  return (
+    <View style={[styles.saveIconFrame, { borderColor: color }]}>
+      <View style={[styles.saveIconDot, { backgroundColor: color }]} />
+      <View style={[styles.saveIconStrokeLeft, { backgroundColor: color }]} />
+      <View style={[styles.saveIconStrokeRight, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 export default function LibraryScreen() {
   const appColors = useAppColors();
   const recentImages = useEditorStore((state) => state.recentImages);
@@ -490,7 +500,7 @@ export default function LibraryScreen() {
         ]}
       >
         <Pressable
-          style={[styles.menuButton, !canEdit && styles.menuDisabled]}
+          style={styles.menuButton}
           onPress={handleEditSelection}
           disabled={!canEdit || isProcessing}
         >
@@ -498,7 +508,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !canCopy && styles.menuDisabled]}
+          style={styles.menuButton}
           onPress={handleCopy}
           disabled={!canCopy || isProcessing}
         >
@@ -506,7 +516,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !canPaste && styles.menuDisabled]}
+          style={styles.menuButton}
           onPress={handlePaste}
           disabled={!canPaste || isProcessing}
         >
@@ -514,15 +524,16 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !hasSelection && styles.menuDisabled]}
+          style={styles.menuButton}
           onPress={handleSaveSelection}
           disabled={!hasSelection || isProcessing}
+          accessibilityLabel="Guardar"
         >
-          <Text style={[styles.menuText, { color: appColors.textPrimary }]}>Guardar</Text>
+          <SaveImageIcon color={appColors.textPrimary} />
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !hasSelection && styles.menuDisabled]}
+          style={styles.menuButton}
           onPress={handleDeleteSelection}
           disabled={!hasSelection || isProcessing}
         >
@@ -656,8 +667,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.lg,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.1,
@@ -666,23 +678,53 @@ const styles = StyleSheet.create({
   },
   menuButton: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xs
-  },
-  menuDisabled: {
-    opacity: 0.64
+    paddingVertical: 6,
+    paddingHorizontal: 2
   },
   disabled: {
     opacity: 0.4
   },
   menuText: {
     ...typography.caption,
-    fontWeight: '600',
-    fontSize: 13,
-    lineHeight: 15,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
+    fontWeight: '500',
+    fontSize: 11,
+    lineHeight: 13,
+    textTransform: 'none',
+    letterSpacing: 0.35,
     textAlign: 'center'
-  }
+  },
+  saveIconFrame: {
+    width: 16,
+    height: 12,
+    borderWidth: 1.2,
+    borderRadius: 2.5,
+    position: 'relative'
+  },
+  saveIconDot: {
+    position: 'absolute',
+    width: 2.3,
+    height: 2.3,
+    borderRadius: 1.15,
+    top: 2.2,
+    right: 2.2
+  },
+  saveIconStrokeLeft: {
+    position: 'absolute',
+    left: 2.2,
+    bottom: 2.8,
+    width: 5.2,
+    height: 1.3,
+    transform: [{ rotate: '-24deg' }]
+  },
+  saveIconStrokeRight: {
+    position: 'absolute',
+    left: 6.1,
+    bottom: 3.5,
+    width: 6.2,
+    height: 1.3,
+    transform: [{ rotate: '18deg' }]
+  },
 });

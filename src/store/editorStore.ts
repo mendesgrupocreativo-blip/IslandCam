@@ -280,7 +280,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({
       selectedPresetId: presetId,
       selectedLutId: getPresetLutId(presetId),
-      presetIntensity: DEFAULT_PRESET_INTENSITY
+      presetIntensity: DEFAULT_PRESET_INTENSITY,
+      adjustments: DEFAULT_EDITOR_ADJUSTMENTS,
+      grainType: 'classic',
+      hslAdjustments: DEFAULT_HSL_ADJUSTMENTS
     }),
   setSelectedLut: (lutId) => set({ selectedLutId: lutId }),
   setPresetIntensity: (value) => set({ presetIntensity: clampPresetIntensity(value) }),
