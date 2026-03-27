@@ -15,7 +15,8 @@ type PresetCarouselProps = {
 
 const PREVIEW_ASPECT_RATIO = 0.72;
 const PREVIEW_INTENSITY = 100;
-const CARD_WIDTH = 84;
+const CARD_WIDTH = 92;
+const ITEM_HEIGHT = 128;
 
 function PresetCarouselBase({ presets, selectedPresetId, onSelectPreset, imageUri }: PresetCarouselProps) {
   const appColors = useAppColors();
@@ -23,6 +24,7 @@ function PresetCarouselBase({ presets, selectedPresetId, onSelectPreset, imageUr
 
   return (
     <FlatList
+      style={styles.list}
       horizontal
       showsHorizontalScrollIndicator={false}
       data={listData}
@@ -32,7 +34,7 @@ function PresetCarouselBase({ presets, selectedPresetId, onSelectPreset, imageUr
       initialNumToRender={4}
       maxToRenderPerBatch={4}
       windowSize={5}
-      removeClippedSubviews
+      decelerationRate="fast"
       renderItem={({ item }) => {
         const selected = item.id === selectedPresetId;
 
@@ -43,6 +45,7 @@ function PresetCarouselBase({ presets, selectedPresetId, onSelectPreset, imageUr
                 styles.previewFrame,
                 {
                   borderColor: selected ? appColors.textPrimary : appColors.line,
+                  borderWidth: selected ? 1.2 : 0.8,
                   backgroundColor: appColors.surface
                 }
               ]}
@@ -83,23 +86,27 @@ function PresetCarouselBase({ presets, selectedPresetId, onSelectPreset, imageUr
 }
 
 const styles = StyleSheet.create({
+  list: {
+    flexGrow: 0,
+    height: ITEM_HEIGHT
+  },
   container: {
-    paddingTop: 0,
-    paddingBottom: spacing.xs,
-    paddingRight: spacing.md,
-    paddingLeft: 0
+    alignItems: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm
   },
   spacer: {
     width: spacing.sm
   },
   card: {
     width: CARD_WIDTH,
+    height: ITEM_HEIGHT,
     alignItems: 'center'
   },
   previewFrame: {
+    flex: 1,
     width: '100%',
     borderRadius: radius.lg,
-    borderWidth: 0.8,
     overflow: 'hidden'
   },
   labelOverlay: {
@@ -110,7 +117,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end'
   },
   labelOverlayContent: {
-    minHeight: 34,
+    minHeight: 30,
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -121,27 +128,27 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: '#F6F5F2',
     textTransform: 'uppercase',
-    letterSpacing: 0.9,
+    letterSpacing: 0.75,
     textAlign: 'center',
-    lineHeight: 11,
+    lineHeight: 12,
     width: '100%'
   },
   premiumBadge: {
     position: 'absolute',
-    top: spacing.xs,
+    top: 6,
     left: '50%',
-    marginLeft: -15,
+    marginLeft: -16,
     borderRadius: radius.pill,
-    width: 30,
+    width: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
+    paddingVertical: 1,
     backgroundColor: 'rgba(0,0,0,0.58)'
   },
   premiumBadgeText: {
     ...typography.caption,
     color: '#F6F5F2',
-    letterSpacing: 1,
+    letterSpacing: 0.7,
     textTransform: 'uppercase',
     fontSize: 8,
     lineHeight: 9,

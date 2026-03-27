@@ -1,29 +1,41 @@
 import { router } from 'expo-router';
-import { captureRef } from 'react-native-view-shot';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ScreenContainer from '@/components/common/ScreenContainer';
 import AdjustmentsPanel from '@/components/editor/AdjustmentsPanel';
+import EditorBottomPanel from '@/components/editor/EditorBottomPanel';
 import EditorHeader from '@/components/editor/EditorHeader';
-import EditorTabs from '@/components/editor/EditorTabs';
 import ImageCanvas from '@/components/editor/ImageCanvas';
-import IntensitySlider from '@/components/editor/IntensitySlider';
-import PresetCarousel from '@/components/editor/PresetCarousel';
-import ProcessedPhoto from '@/components/editor/ProcessedPhoto';
 import { spacing, typography } from '@/constants/theme';
 import { presets } from '@/data/presets';
 import { useAppColors } from '@/hooks/useAppColors';
-import { useImageAspectRatio } from '@/hooks/useImageAspectRatio';
-import {
-  downloadEditedImageOnWeb,
-  downloadImageUriOnWeb,
-  ingestUrisToIslandCamLibrary,
-  saveImageToGallery
-} from '@/services/exportService';
-import { pickImageFromGallery } from '@/services/imagePickerService';
 import { useEditorStore } from '@/store/editorStore';
 import { useUiStore } from '@/store/uiStore';
+import { EditorAdjustments, GrainType, HslAdjustments, HslGroup } from '@/types/editor';
+import { LutId } from '@/types/lut';
+
+type EditorSnapshot = {
+  selectedPresetId: string | null;
+  selectedLutId: LutId;
+  presetIntensity: number;
+  adjustments: EditorAdjustments;
+  hslAdjustments: HslAdjustments;
+  grainType: GrainType;
+};
+
+const HSL_GROUPS: HslGroup[] = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta'];
+
+const cloneHslAdjustments = (hsl: HslAdjustments): HslAdjustments => ({
+  red: { ...hsl.red },
+  orange: { ...hsl.orange },
+  yellow: { ...hsl.yellow },
+  green: { ...hsl.green },
+  aqua: { ...hsl.aqua },
+  blue: { ...hsl.blue },
+  purple: { ...hsl.purple },
+  magenta: { ...hsl.magenta }
+});
 
 export default function EditorScreen() {
   const appColors = useAppColors();
@@ -38,89 +50,60 @@ export default function EditorScreen() {
   const grainType = useEditorStore((state) => state.grainType);
   const setActiveTab = useEditorStore((state) => state.setActiveTab);
   const selectPreset = useEditorStore((state) => state.selectPreset);
+  const setSelectedLut = useEditorStore((state) => state.setSelectedLut);
   const setPresetIntensity = useEditorStore((state) => state.setPresetIntensity);
-  const setImageLoading = useEditorStore((state) => state.setImageLoading);
-  const setImageIdle = useEditorStore((state) => state.setImageIdle);
-  const setImageSuccess = useEditorStore((state) => state.setImageSuccess);
-  const appendRecentImages = useEditorStore((state) => state.appendRecentImages);
-  const setCurrentRecipeForUris = useEditorStore((state) => state.setCurrentRecipeForUris);
+  const setAdjustments = useEditorStore((state) => state.setAdjustments);
+  const setGrainType = useEditorStore((state) => state.setGrainType);
+  const setHslAdjustment = useEditorStore((state) => state.setHslAdjustment);
   const saveRecipeForUri = useEditorStore((state) => state.saveRecipeForUri);
-  const setImageError = useEditorStore((state) => state.setImageError);
-  const clearImageError = useEditorStore((state) => state.clearImageError);
 
   const isDarkMode = useUiStore((state) => state.isDarkMode);
   const toggleDarkMode = useUiStore((state) => state.toggleDarkMode);
   const [showExitPrompt, setShowExitPrompt] = useState(false);
-  const [saveOnExit, setSaveOnExit] = useState(true);
-  const [isSavingExit, setIsSavingExit] = useState(false);
-  const [exitMessage, setExitMessage] = useState<string | null>(null);
-  const captureNodeRef = useRef<View>(null);
-  const imageAspectRatio = useImageAspectRatio(image.uri);
-  const selectedTone = presets.find((item) => item.id === selectedPresetId)?.previewTone ?? '#E8E5DF';
+  const [previewHeight, setPreviewHeight] = useState(0);
+  const initialSnapshotRef = useRef<{ uri: string; snapshot: EditorSnapshot } | null>(null);
+
+  const createCurrentSnapshot = (): EditorSnapshot => ({
+    selectedPresetId,
+    selectedLutId,
+    presetIntensity,
+    adjustments: { ...adjustments },
+    hslAdjustments: cloneHslAdjustments(hslAdjustments),
+    grainType
+  });
+
+  const applySnapshot = (snapshot: EditorSnapshot) => {
+    if (snapshot.selectedPresetId) {
+      selectPreset(snapshot.selectedPresetId);
+    }
+
+    setSelectedLut(snapshot.selectedLutId);
+    setPresetIntensity(snapshot.presetIntensity);
+    setAdjustments(snapshot.adjustments);
+    setGrainType(snapshot.grainType);
+
+    HSL_GROUPS.forEach((group) => {
+      setHslAdjustment(group, 'hue', snapshot.hslAdjustments[group].hue);
+      setHslAdjustment(group, 'saturation', snapshot.hslAdjustments[group].saturation);
+      setHslAdjustment(group, 'luminance', snapshot.hslAdjustments[group].luminance);
+    });
+  };
 
   useEffect(() => {
     if (!image.uri) {
+      initialSnapshotRef.current = null;
       return;
     }
 
-    const timeout = setTimeout(() => {
-      saveRecipeForUri(image.uri!);
-    }, 120);
-
-    return () => clearTimeout(timeout);
-  }, [
-    adjustments,
-    grainType,
-    hslAdjustments,
-    image.uri,
-    presetIntensity,
-    saveRecipeForUri,
-    selectedLutId,
-    selectedPresetId
-  ]);
-
-  const importActionLabel = useMemo(() => {
-    if (image.status === 'loading') {
-      return 'Importando...';
-    }
-
-    if (image.status === 'loaded' && image.uri) {
-      return 'Reemplazar foto(s)';
-    }
-
-    if (image.status === 'error') {
-      return 'Reintentar importacion';
-    }
-
-    return 'Importar foto(s)';
-  }, [image.status, image.uri]);
-
-  const handleImportImage = async () => {
-    if (image.status === 'loading') {
+    if (initialSnapshotRef.current?.uri === image.uri) {
       return;
     }
 
-    clearImageError();
-    setImageLoading();
-
-    const result = await pickImageFromGallery();
-
-    if (result.status === 'cancelled') {
-      setImageIdle();
-      return;
-    }
-
-    if (result.status === 'error') {
-      setImageError(result.message);
-      return;
-    }
-
-    const persistedUris = await ingestUrisToIslandCamLibrary(result.uris);
-    const nextUri = persistedUris[0] ?? result.uri;
-
-    setImageSuccess(nextUri);
-    appendRecentImages(persistedUris.length ? persistedUris : result.uris);
-  };
+    initialSnapshotRef.current = {
+      uri: image.uri,
+      snapshot: createCurrentSnapshot()
+    };
+  }, [image.uri]);
 
   const handleBackRequest = () => {
     if (!image.uri) {
@@ -128,210 +111,124 @@ export default function EditorScreen() {
       return;
     }
 
-    setExitMessage(null);
     setShowExitPrompt(true);
   };
 
-  const saveCurrentEditToGallery = async () => {
-    if (!captureNodeRef.current || !image.uri) {
-      return { status: 'error' as const, message: 'No hay contenido para guardar.' };
-    }
-
-    if (Platform.OS === 'web') {
-      const editedResult = await downloadEditedImageOnWeb({
-        uri: image.uri,
-        filename: `island-cam-${Date.now()}.jpg`,
-        adjustments,
-        hslAdjustments,
-        grainType,
-        selectedPresetId,
-        presetIntensity
-      });
-
-      if (editedResult.status === 'success') {
-        if (editedResult.uri) {
-          appendRecentImages([editedResult.uri]);
-          setCurrentRecipeForUris([editedResult.uri]);
-        }
-        return editedResult;
-      }
-
-      const fallbackResult = await downloadImageUriOnWeb(image.uri, `island-cam-original-${Date.now()}.jpg`);
-      if (fallbackResult.status === 'success' && fallbackResult.uri) {
-        appendRecentImages([fallbackResult.uri]);
-        setCurrentRecipeForUris([fallbackResult.uri]);
-      }
-      return fallbackResult;
-    }
-
-    try {
-      const captureUri = await captureRef(captureNodeRef, {
-        format: 'jpg',
-        quality: 1,
-        result: 'tmpfile'
-      });
-
-      const saveResult = await saveImageToGallery(captureUri);
-      if (saveResult.status === 'success' && saveResult.uri) {
-        appendRecentImages([saveResult.uri]);
-        setCurrentRecipeForUris([saveResult.uri]);
-      }
-      return saveResult;
-    } catch {
-      return { status: 'error' as const, message: 'No pudimos guardar la imagen editada.' };
-    }
-  };
-
-  const runExitFlow = async (target: 'library' | 'camera', skipSave = false) => {
-    if (isSavingExit) {
-      return;
-    }
-
-    setExitMessage(null);
-
+  const handleSaveChangesAndBack = () => {
     if (image.uri) {
       saveRecipeForUri(image.uri);
-    }
-
-    if (!skipSave && saveOnExit && image.uri) {
-      setIsSavingExit(true);
-      const saveResult = await saveCurrentEditToGallery();
-      setIsSavingExit(false);
-
-      if (saveResult.status !== 'success') {
-        setExitMessage(saveResult.message);
-        return;
-      }
+      initialSnapshotRef.current = {
+        uri: image.uri,
+        snapshot: createCurrentSnapshot()
+      };
     }
 
     setShowExitPrompt(false);
-
-    if (target === 'camera') {
-      router.replace('/camera');
-      return;
-    }
-
     router.replace('/library');
   };
 
+  const handleDiscardChangesAndBack = () => {
+    if (image.uri && initialSnapshotRef.current?.uri === image.uri) {
+      applySnapshot(initialSnapshotRef.current.snapshot);
+      saveRecipeForUri(image.uri);
+    }
+
+    setShowExitPrompt(false);
+    router.replace('/library');
+  };
+
+  const handlePreviewLayout = (event: LayoutChangeEvent) => {
+    const nextHeight = event.nativeEvent.layout.height;
+    if (!nextHeight || Math.abs(nextHeight - previewHeight) < 1) {
+      return;
+    }
+    setPreviewHeight(nextHeight);
+  };
+
   return (
-    <ScreenContainer>
+    <ScreenContainer contentStyle={styles.screenContent}>
       <EditorHeader title="Editor" isDarkMode={isDarkMode} onToggleTheme={toggleDarkMode} onBackPress={handleBackRequest} />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <ImageCanvas />
-        <View style={styles.canvasActions}>
-          <Pressable onPress={handleImportImage} disabled={image.status === 'loading'}>
-            <Text style={[styles.canvasActionText, { color: appColors.textPrimary }]}>{importActionLabel}</Text>
-          </Pressable>
+      <View style={styles.body}>
+        <View style={styles.previewArea} onLayout={handlePreviewLayout}>
+          <View style={styles.canvasRegion}>
+            <ImageCanvas maxHeight={previewHeight} />
+          </View>
         </View>
 
-        <EditorTabs activeTab={activeTab} onChangeTab={setActiveTab} />
-
-        {activeTab === 'Presets' ? (
-          <>
-            <PresetCarousel
-              presets={presets}
-              selectedPresetId={selectedPresetId}
-              onSelectPreset={selectPreset}
-              imageUri={image.uri}
-            />
-            <IntensitySlider value={presetIntensity} onChange={setPresetIntensity} />
-          </>
-        ) : (
+        <EditorBottomPanel
+          activeTab={activeTab}
+          onChangeTab={setActiveTab}
+          presets={presets}
+          selectedPresetId={selectedPresetId}
+          onSelectPreset={selectPreset}
+          imageUri={image.uri}
+          presetIntensity={presetIntensity}
+          onChangePresetIntensity={setPresetIntensity}
+          onPressUpgrade={() => router.push('/premium')}
+          onPressSave={() => router.push('/export')}
+        >
           <AdjustmentsPanel activeTab={activeTab} />
-        )}
-      </ScrollView>
-
-      <View style={styles.captureNodeWrap} pointerEvents="none">
-        <View ref={captureNodeRef} collapsable={false} style={[styles.captureNode, { aspectRatio: imageAspectRatio }]}>
-          <ProcessedPhoto
-            imageUri={image.uri}
-            tone={selectedTone}
-            aspectRatio={imageAspectRatio}
-            adjustments={adjustments}
-            hslAdjustments={hslAdjustments}
-            selectedPresetId={selectedPresetId}
-            selectedLutId={selectedLutId}
-            presetIntensity={presetIntensity}
-            grainType={grainType}
-            placeholderText="Importa una fotografia"
-          />
-        </View>
+        </EditorBottomPanel>
       </View>
 
-      <View style={[styles.footer, { borderTopColor: appColors.line }]}>
-        <Pressable style={styles.footerTextButton} onPress={() => router.push('/premium')}>
-          <Text style={[styles.footerText, { color: appColors.textSecondary }]}>Subir a Pro</Text>
-        </Pressable>
-        <Pressable style={styles.footerTextButton} onPress={() => router.push('/export')}>
-          <Text style={[styles.footerText, { color: appColors.textSecondary }]}>Exportar</Text>
-        </Pressable>
-      </View>
-
-      <Modal transparent visible={showExitPrompt} animationType="slide" onRequestClose={() => setShowExitPrompt(false)}>
+      {showExitPrompt ? (
         <View style={styles.exitSheetRoot}>
-          <Pressable style={styles.exitSheetBackdrop} onPress={() => setShowExitPrompt(false)} disabled={isSavingExit} />
+          <Pressable style={styles.exitSheetBackdrop} onPress={() => setShowExitPrompt(false)} />
           <View style={[styles.exitSheetCard, { backgroundColor: appColors.surface, borderColor: appColors.line }]}>
             <View style={[styles.exitSheetHandle, { backgroundColor: appColors.line }]} />
             <Text style={[styles.exitTitle, { color: appColors.textPrimary }]}>Salir del editor</Text>
-            <Text style={[styles.exitBody, { color: appColors.textSecondary }]}>Tu contenido puede guardarse en la biblioteca de Island Cam y en tu galeria.</Text>
-
-            <View style={styles.switchRow}>
-              <Text style={[styles.switchLabel, { color: appColors.textSecondary }]}>Guardar tambien en galeria</Text>
-              <Switch value={saveOnExit} onValueChange={setSaveOnExit} disabled={isSavingExit} />
-            </View>
+            <Text style={[styles.exitBody, { color: appColors.textSecondary }]}>
+              Elige si quieres guardar cambios, descartarlos o seguir editando.
+            </Text>
 
             <View style={styles.exitActions}>
-              <Pressable
-                style={[styles.exitPrimaryButton, { backgroundColor: appColors.accent }, isSavingExit && styles.exitDisabled]}
-                onPress={() => runExitFlow('library')}
-                disabled={isSavingExit}
-              >
-                <Text style={[styles.exitPrimaryText, { color: appColors.glassTextOnDark }]}> 
-                  {isSavingExit ? 'Guardando...' : saveOnExit ? 'Guardar y salir' : 'Ir a biblioteca'}
-                </Text>
+              <Pressable style={[styles.exitPrimaryButton, { backgroundColor: appColors.accent }]} onPress={handleSaveChangesAndBack}>
+                <Text style={[styles.exitPrimaryText, { color: appColors.glassTextOnDark }]}>Guardar cambios</Text>
               </Pressable>
 
               <Pressable
-                style={[
-                  styles.exitSecondaryButton,
-                  { borderColor: appColors.glassBorder, backgroundColor: appColors.glassLight },
-                  isSavingExit && styles.exitDisabled
-                ]}
-                onPress={() => runExitFlow('camera')}
-                disabled={isSavingExit}
+                style={[styles.exitSecondaryButton, { borderColor: appColors.glassBorder, backgroundColor: appColors.glassLight }]}
+                onPress={handleDiscardChangesAndBack}
               >
-                <Text style={[styles.exitSecondaryText, { color: appColors.textPrimary }]}>Seguir tomando fotos</Text>
+                <Text style={[styles.exitSecondaryText, { color: appColors.textPrimary }]}>Descartar cambios</Text>
               </Pressable>
 
-              <Pressable
-                style={[styles.exitGhostButton, isSavingExit && styles.exitDisabled]}
-                onPress={() => runExitFlow('library', true)}
-                disabled={isSavingExit}
-              >
-                <Text style={[styles.exitGhostText, { color: appColors.textSecondary }]}>Salir sin guardar</Text>
-              </Pressable>
-
-              <Pressable style={styles.exitGhostButton} onPress={() => setShowExitPrompt(false)} disabled={isSavingExit}>
-                <Text style={[styles.exitGhostText, { color: appColors.textSecondary }]}>Seguir editando</Text>
+              <Pressable style={styles.exitGhostButton} onPress={() => setShowExitPrompt(false)}>
+                <Text style={[styles.exitGhostText, { color: appColors.textSecondary }]}>Cancelar</Text>
               </Pressable>
             </View>
-
-            {exitMessage ? <Text style={[styles.exitMessage, { color: appColors.textSecondary }]}>{exitMessage}</Text> : null}
           </View>
         </View>
-      </Modal>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: spacing.md
+  screenContent: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm
+  },
+  body: {
+    flex: 1,
+    minHeight: 0
+  },
+  previewArea: {
+    flex: 1,
+    minHeight: 0,
+    justifyContent: 'center',
+    paddingBottom: spacing.xs
+  },
+  canvasRegion: {
+    width: '100%',
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   exitSheetRoot: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 30,
     justifyContent: 'flex-end'
   },
   exitSheetBackdrop: {
@@ -371,17 +268,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 16
   },
-  switchRow: {
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  switchLabel: {
-    ...typography.caption,
-    textTransform: 'none',
-    letterSpacing: 0.7
-  },
   exitActions: {
     marginTop: spacing.md,
     gap: spacing.sm
@@ -418,48 +304,5 @@ const styles = StyleSheet.create({
     ...typography.caption,
     textTransform: 'uppercase',
     letterSpacing: 1
-  },
-  exitDisabled: {
-    opacity: 0.55
-  },
-  exitMessage: {
-    ...typography.caption,
-    textTransform: 'none',
-    letterSpacing: 0.4,
-    marginTop: spacing.xs,
-    textAlign: 'center'
-  },
-  canvasActions: {
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-    alignItems: 'center'
-  },
-  canvasActionText: {
-    ...typography.caption,
-    textTransform: 'uppercase',
-    letterSpacing: 1.3
-  },
-  captureNodeWrap: {
-    position: 'absolute',
-    left: -4000,
-    top: -4000
-  },
-  captureNode: {
-    width: 1080
-  },
-  footer: {
-    borderTopWidth: 0.5,
-    paddingTop: spacing.xs,
-    flexDirection: 'row',
-    justifyContent: 'space-between'
-  },
-  footerTextButton: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: 0
-  },
-  footerText: {
-    ...typography.caption,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase'
   }
 });

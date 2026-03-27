@@ -54,25 +54,25 @@ const titleFamily = Platform.select({ ios: 'Didot', android: 'serif', default: '
 export const typography = {
   title: {
     fontFamily: titleFamily,
-    fontSize: 34,
-    lineHeight: 38,
+    fontSize: 36,
+    lineHeight: 42,
     letterSpacing: 0.2
   },
   section: {
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 18,
+    lineHeight: 25,
     fontWeight: '500' as const,
     letterSpacing: 0.2
   },
   body: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
     fontWeight: '400' as const
   },
   caption: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 17,
     fontWeight: '400' as const,
-    letterSpacing: 1
+    letterSpacing: 0.9
   }
 } as const;

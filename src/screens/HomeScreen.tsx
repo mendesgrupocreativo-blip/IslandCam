@@ -171,7 +171,20 @@ export default function HomeScreen() {
                           ]}
                           onPress={() => removeRecentImage(uri)}
                         >
-                          <Text style={[styles.deleteBadgeText, { color: appColors.glassTextOnDark }]}>×</Text>
+                          <View style={styles.deleteGlyph}>
+                            <View
+                              style={[
+                                styles.deleteGlyphLine,
+                                { backgroundColor: appColors.glassTextOnDark, transform: [{ rotate: '45deg' }] }
+                              ]}
+                            />
+                            <View
+                              style={[
+                                styles.deleteGlyphLine,
+                                { backgroundColor: appColors.glassTextOnDark, transform: [{ rotate: '-45deg' }] }
+                              ]}
+                            />
+                          </View>
                         </Pressable>
                       </>
                     ) : (
@@ -261,14 +274,13 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 36
+    paddingHorizontal: spacing.lg
   },
   stageBackdropOverlay: {
     ...StyleSheet.absoluteFillObject
   },
   stageCenter: {
     width: '100%',
-    maxWidth: 390,
     alignSelf: 'center',
     gap: spacing.md
   },
@@ -329,19 +341,24 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -5,
     right: -5,
-    width: 18,
-    height: 18,
+    width: 19,
+    height: 19,
     borderRadius: radius.pill,
     borderWidth: 0.5,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  deleteBadgeText: {
-    ...typography.caption,
-    fontSize: 12,
-    lineHeight: 12,
-    textTransform: 'none',
-    includeFontPadding: false
+  deleteGlyph: {
+    width: 10,
+    height: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  deleteGlyphLine: {
+    position: 'absolute',
+    width: 8,
+    height: 1.5,
+    borderRadius: 1
   },
   actionsModal: {
     width: '100%',

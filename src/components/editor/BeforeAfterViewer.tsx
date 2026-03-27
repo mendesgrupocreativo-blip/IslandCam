@@ -141,7 +141,9 @@ function BeforeAfterViewerBase({
 
 const styles = StyleSheet.create({
   container: {
-    position: 'relative'
+    position: 'relative',
+    borderRadius: radius.xl,
+    overflow: 'hidden'
   },
   clipLayer: {
     position: 'absolute',
@@ -171,8 +173,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFFE6',
     letterSpacing: 0,
     textTransform: 'none',
-    fontSize: 9,
-    lineHeight: 9,
+    fontSize: 10,
+    lineHeight: 11,
     includeFontPadding: false
   },
   compareLabels: {
@@ -188,8 +190,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFFE6',
     letterSpacing: 0.9,
     textTransform: 'uppercase',
-    fontSize: 10,
-    lineHeight: 12
+    fontSize: 11,
+    lineHeight: 14
   }
 });
 

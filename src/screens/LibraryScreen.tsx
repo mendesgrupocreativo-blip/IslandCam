@@ -9,6 +9,7 @@ import { presets } from '@/data/presets';
 import { useAppColors } from '@/hooks/useAppColors';
 import {
   deleteIslandCamLibraryUri,
+  downloadEditedImageOnWeb,
   downloadImageUriOnWeb,
   ingestUrisToIslandCamLibrary,
   loadIslandCamGalleryUris,
@@ -299,11 +300,37 @@ export default function LibraryScreen() {
     let success = 0;
     let failed = 0;
 
+    const resolveRecipeForUri = (uri: string) => {
+      const normalized = normalizeUriKey(uri);
+      const token = getUriToken(uri);
+      const tokenBucket = token ? recipeLookup.tokenBuckets.get(token) ?? [] : [];
+
+      return (
+        recipesByUri[uri] ??
+        (normalized ? recipeLookup.byNormalized.get(normalized) ?? null : null) ??
+        (tokenBucket.length === 1 ? tokenBucket[0] : null)
+      );
+    };
+
     for (let index = 0; index < selectedUris.length; index += 1) {
       const uri = selectedUris[index];
+      const recipe = resolveRecipeForUri(uri);
 
       if (Platform.OS === 'web') {
-        const result = await downloadImageUriOnWeb(uri, `island-cam-biblioteca-${Date.now()}-${index + 1}.jpg`);
+        const filename = `island-cam-biblioteca-${Date.now()}-${index + 1}.jpg`;
+        const result =
+          recipe !== null
+            ? await downloadEditedImageOnWeb({
+                uri,
+                filename,
+                adjustments: recipe.adjustments,
+                hslAdjustments: recipe.hslAdjustments,
+                grainType: recipe.grainType,
+                selectedPresetId: recipe.selectedPresetId,
+                presetIntensity: recipe.presetIntensity
+              })
+            : await downloadImageUriOnWeb(uri, filename);
+
         if (result.status === 'success') {
           success += 1;
         } else {
@@ -463,7 +490,7 @@ export default function LibraryScreen() {
         ]}
       >
         <Pressable
-          style={[styles.menuButton, !canEdit && styles.disabled]}
+          style={[styles.menuButton, !canEdit && styles.menuDisabled]}
           onPress={handleEditSelection}
           disabled={!canEdit || isProcessing}
         >
@@ -471,7 +498,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !canCopy && styles.disabled]}
+          style={[styles.menuButton, !canCopy && styles.menuDisabled]}
           onPress={handleCopy}
           disabled={!canCopy || isProcessing}
         >
@@ -479,7 +506,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !canPaste && styles.disabled]}
+          style={[styles.menuButton, !canPaste && styles.menuDisabled]}
           onPress={handlePaste}
           disabled={!canPaste || isProcessing}
         >
@@ -487,7 +514,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !hasSelection && styles.disabled]}
+          style={[styles.menuButton, !hasSelection && styles.menuDisabled]}
           onPress={handleSaveSelection}
           disabled={!hasSelection || isProcessing}
         >
@@ -495,7 +522,7 @@ export default function LibraryScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.menuButton, !hasSelection && styles.disabled]}
+          style={[styles.menuButton, !hasSelection && styles.menuDisabled]}
           onPress={handleDeleteSelection}
           disabled={!hasSelection || isProcessing}
         >
@@ -615,8 +642,8 @@ const styles = StyleSheet.create({
     ...typography.caption,
     textTransform: 'uppercase',
     includeFontPadding: false,
-    lineHeight: 10,
-    fontSize: 8,
+    lineHeight: 12,
+    fontSize: 10,
     letterSpacing: 0.8
   },
   bottomBar: {
@@ -643,13 +670,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.xs
   },
+  menuDisabled: {
+    opacity: 0.64
+  },
   disabled: {
     opacity: 0.4
   },
   menuText: {
     ...typography.caption,
+    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 15,
     textTransform: 'uppercase',
-    letterSpacing: 0.9,
+    letterSpacing: 0.7,
     textAlign: 'center'
   }
 });

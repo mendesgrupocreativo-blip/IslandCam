@@ -20,6 +20,7 @@ import { LutId } from '@/types/lut';
 
 const RECENT_IMAGES_STORAGE_KEY = 'island-cam-recent-images-v1';
 const RECIPES_STORAGE_KEY = 'island-cam-recipes-v1';
+const MAX_RECENT_IMAGES = Platform.OS === 'web' ? 36 : 120;
 
 type StoredImageRecipe = {
   selectedPresetId: string | null;
@@ -137,7 +138,7 @@ const readRecentImagesFromStorage = () => {
       return [];
     }
 
-    return parsed.filter((value): value is string => typeof value === 'string').slice(0, 120);
+    return parsed.filter((value): value is string => typeof value === 'string').slice(0, MAX_RECENT_IMAGES);
   } catch {
     return [];
   }
@@ -171,9 +172,18 @@ const persistRecentImages = (uris: string[]) => {
   }
 
   try {
-    window.localStorage.setItem(RECENT_IMAGES_STORAGE_KEY, JSON.stringify(uris.slice(0, 120)));
+    const normalized = uris.slice(0, MAX_RECENT_IMAGES);
+    window.localStorage.setItem(RECENT_IMAGES_STORAGE_KEY, JSON.stringify(normalized));
   } catch {
-    // ignore storage quota errors
+    // fallback when storage quota is tight on web
+    for (let size = Math.min(24, uris.length); size >= 1; size -= 1) {
+      try {
+        window.localStorage.setItem(RECENT_IMAGES_STORAGE_KEY, JSON.stringify(uris.slice(0, size)));
+        return;
+      } catch {
+        // keep trying with fewer images
+      }
+    }
   }
 };
 
@@ -193,7 +203,7 @@ const normalizeRecentImages = (uris: string[]) =>
   uris
     .filter((uri) => Boolean(uri))
     .filter((uri, index, arr) => arr.indexOf(uri) === index)
-    .slice(0, 120);
+    .slice(0, MAX_RECENT_IMAGES);
 
 type EditorState = {
   activeTab: EditorTab;

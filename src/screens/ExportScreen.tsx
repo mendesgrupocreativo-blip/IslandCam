@@ -9,7 +9,7 @@ import { colors, radius, spacing, typography } from '@/constants/theme';
 import { presets } from '@/data/presets';
 import { useAppColors } from '@/hooks/useAppColors';
 import { useImageAspectRatio } from '@/hooks/useImageAspectRatio';
-import { downloadEditedImageOnWeb, downloadImageUriOnWeb, saveImageToGallery } from '@/services/exportService';
+import { downloadDataUriOnWeb, downloadEditedImageOnWeb, downloadImageOnWeb, saveImageToGallery } from '@/services/exportService';
 import { useEditorStore } from '@/store/editorStore';
 
 type ExportStatus = 'idle' | 'exporting' | 'saving' | 'success' | 'error' | 'denied';
@@ -43,6 +43,32 @@ export default function ExportScreen() {
 
     try {
       if (Platform.OS === 'web') {
+        try {
+          const captured = await captureRef(previewRef, {
+            format: 'jpg',
+            quality: 1,
+            result: 'data-uri'
+          });
+
+          if (typeof captured === 'string' && captured.length > 0) {
+            const captureResult = captured.startsWith('data:image/')
+              ? downloadDataUriOnWeb(captured, `island-cam-${Date.now()}.jpg`)
+              : downloadImageOnWeb(captured, `island-cam-${Date.now()}.jpg`);
+
+            if (captureResult.status === 'success') {
+              if (captureResult.uri) {
+                appendRecentImages([captureResult.uri]);
+                setCurrentRecipeForUris([captureResult.uri]);
+              }
+              setExportStatus('success');
+              setMessage('Descarga iniciada con la imagen editada.');
+              return;
+            }
+          }
+        } catch {
+          // fallback to canvas renderer below
+        }
+
         const editedResult = await downloadEditedImageOnWeb({
           uri: image.uri,
           filename: `island-cam-${Date.now()}.jpg`,
@@ -61,18 +87,8 @@ export default function ExportScreen() {
           setExportStatus('success');
           setMessage('Descarga iniciada con la imagen editada.');
         } else {
-          const fallbackResult = await downloadImageUriOnWeb(image.uri, `island-cam-original-${Date.now()}.jpg`);
-          if (fallbackResult.status === 'success') {
-            if (fallbackResult.uri) {
-              appendRecentImages([fallbackResult.uri]);
-              setCurrentRecipeForUris([fallbackResult.uri]);
-            }
-            setExportStatus('success');
-            setMessage('No se pudo renderizar la edicion en web. Descargamos la imagen original.');
-          } else {
-            setExportStatus('error');
-            setMessage('No se pudo exportar ni descargar la imagen en este navegador.');
-          }
+          setExportStatus('error');
+          setMessage('No se pudo renderizar la edicion final. No descargamos una version incorrecta.');
         }
         return;
       }
@@ -111,7 +127,7 @@ export default function ExportScreen() {
   return (
     <ScreenContainer>
       <View style={styles.content}>
-        <Text style={[styles.title, { color: appColors.textPrimary }]}>Exportar</Text>
+        <Text style={[styles.title, { color: appColors.textPrimary }]}>Guardar</Text>
         <Text style={[styles.subtitle, { color: appColors.textSecondary }]}> 
           {Platform.OS === 'web'
             ? 'Exporta y descarga el resultado editado en tu navegador.'

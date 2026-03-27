@@ -36,7 +36,7 @@ export default function IntensitySlider({ value, onChange }: IntensitySliderProp
 const styles = StyleSheet.create({
   wrapper: {
     marginTop: spacing.sm,
-    marginBottom: spacing.md
+    marginBottom: 0
   },
   header: {
     flexDirection: 'row',

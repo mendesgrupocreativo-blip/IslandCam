@@ -44,7 +44,7 @@ export default function EditorHeader({ title, isDarkMode, onToggleTheme, onBackP
       </View>
 
       <Pressable onPress={() => router.push('/export')} style={styles.actionButton}>
-        <Text style={[styles.actionText, { color: appColors.textSecondary }]}>Exportar</Text>
+        <Text style={[styles.actionText, { color: appColors.textSecondary }]}>Guardar</Text>
       </Pressable>
     </View>
   );
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md
+    marginBottom: spacing.xs
   },
   centerGroup: {
     flexDirection: 'row',
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
     textTransform: 'none'
   },
   actionButton: {
-    minWidth: 72,
-    paddingVertical: spacing.xs,
+    minWidth: 64,
+    paddingVertical: 2,
     alignItems: 'center'
   },
   actionText: {

@@ -38,12 +38,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: spacing.xs,
-    gap: spacing.md,
-    marginBottom: spacing.xs
+    paddingVertical: 2,
+    gap: spacing.sm,
+    marginBottom: 0
   },
   tab: {
-    paddingVertical: spacing.xs
+    paddingVertical: 2
   },
   label: {
     ...typography.caption,

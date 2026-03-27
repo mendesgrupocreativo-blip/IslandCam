@@ -8,6 +8,83 @@ type ExportResult =
   | { status: 'denied'; message: string; uri?: string }
   | { status: 'error'; message: string; uri?: string };
 
+const WEB_PERSIST_MAX_EDGE = 1400;
+const WEB_PERSIST_QUALITY = 0.84;
+
+const dedupeUris = (uris: string[]) => uris.filter(Boolean).filter((uri, index, list) => list.indexOf(uri) === index);
+
+async function blobToDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+        return;
+      }
+      reject(new Error('No pudimos convertir la imagen.'));
+    };
+    reader.onerror = () => reject(new Error('No pudimos leer el blob.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function blobToCompressedDataUri(blob: Blob): Promise<string> {
+  const objectUrl = URL.createObjectURL(blob);
+
+  try {
+    const image = await loadImageElement(objectUrl);
+    const width = Number(image.naturalWidth || image.width || 0);
+    const height = Number(image.naturalHeight || image.height || 0);
+
+    if (!width || !height) {
+      return blobToDataUri(blob);
+    }
+
+    const scale = Math.min(1, WEB_PERSIST_MAX_EDGE / Math.max(width, height));
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return blobToDataUri(blob);
+    }
+
+    context.drawImage(image, 0, 0, targetWidth, targetHeight);
+    return canvas.toDataURL('image/jpeg', WEB_PERSIST_QUALITY);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function toPersistableWebUri(uri: string): Promise<string> {
+  if (!uri || uri.startsWith('data:image/')) {
+    return uri;
+  }
+
+  try {
+    const response = await fetch(uri);
+    if (!response.ok) {
+      return uri;
+    }
+
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) {
+      return uri;
+    }
+
+    try {
+      return await blobToCompressedDataUri(blob);
+    } catch {
+      return await blobToDataUri(blob);
+    }
+  } catch {
+    return uri;
+  }
+}
+
 export async function saveImageToGallery(fileUri: string): Promise<ExportResult> {
   try {
     const permission = await MediaLibrary.requestPermissionsAsync();
@@ -67,13 +144,14 @@ export async function loadIslandCamGalleryUris(limit = 120): Promise<string[]> {
 }
 
 export async function ingestUrisToIslandCamLibrary(uris: string[]): Promise<string[]> {
-  const uniqueInput = uris.filter(Boolean).filter((uri, index, list) => list.indexOf(uri) === index);
+  const uniqueInput = dedupeUris(uris);
   if (uniqueInput.length === 0) {
     return [];
   }
 
   if (Platform.OS === 'web') {
-    return uniqueInput;
+    const persistedUris = await Promise.all(uniqueInput.map((uri) => toPersistableWebUri(uri)));
+    return dedupeUris(persistedUris);
   }
 
   try {
@@ -102,7 +180,7 @@ export async function ingestUrisToIslandCamLibrary(uris: string[]): Promise<stri
       }
     }
 
-    return persistedUris.filter((uri, index, list) => list.indexOf(uri) === index);
+    return dedupeUris(persistedUris);
   } catch {
     return uniqueInput;
   }
